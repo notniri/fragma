@@ -9,28 +9,14 @@ import (
 	"time"
 )
 
-// Some programs ignore the system proxy (the Discord updater is one). For their
-// host names the hosts file can point at this machine, where fragma relays the
-// TLS connection: it reads the name from the ClientHello, looks up the real
-// address over DNS-over-HTTPS and forwards the connection, fragmented.
+// Some programs ignore the system proxy (Roblox is one). For their domains the
+// system can be told to ask fragma's own little DNS server, which answers with
+// this machine. Here fragma relays the TLS connection: it reads the name from
+// the ClientHello, looks up the real address over DNS-over-HTTPS and forwards
+// the connection, fragmented.
 
-// appHosts are the names that get a hosts file entry. The hosts file has no
-// wildcards, so each one is spelled out.
-var appHosts = []string{
-	"updates.discord.com", "discord.com", "gateway.discord.gg",
-	"cdn.discordapp.com", "media.discordapp.net", "dl.discordapp.net",
-	"status.discord.com", "remote-auth-gateway.discord.gg",
-	"roblox.com", "www.roblox.com", "web.roblox.com", "apis.roblox.com", "auth.roblox.com",
-	"users.roblox.com", "games.roblox.com", "gamejoin.roblox.com", "setup.roblox.com",
-	"clientsettings.roblox.com", "clientsettingscdn.roblox.com", "assetdelivery.roblox.com",
-	"thumbnails.roblox.com", "presence.roblox.com", "realtime-signalr.roblox.com",
-	"ecsv2.roblox.com", "locale.roblox.com", "accountsettings.roblox.com", "catalog.roblox.com",
-	"economy.roblox.com", "friends.roblox.com", "groups.roblox.com", "avatar.roblox.com",
-	"voice.roblox.com", "ephemeralcounters.api.roblox.com", "tracing.roblox.com",
-	"usermoderation.roblox.com", "gameinternationalization.roblox.com", "notifications.roblox.com",
-	"privatemessages.roblox.com", "lms.roblox.com", "followings.roblox.com", "contacts.roblox.com",
-	"metrics.roblox.com", "inventory.roblox.com", "badges.roblox.com", "chat.roblox.com",
-	"premiumfeatures.roblox.com", "textfilter.roblox.com", "trades.roblox.com", "develop.roblox.com"}
+// appDomains are handled together with all their subdomains.
+var appDomains = []string{"discord.com", "discord.gg", "discordapp.com", "discordapp.net", "roblox.com"}
 
 // cachedResolver remembers answers for ten minutes, so that only the first
 // connection to a name waits for the lookup. Empty answers are not kept.
@@ -54,30 +40,29 @@ func cachedResolver(resolve func(context.Context, string) []net.IP) func(context
 	}
 }
 
+// isAppHost reports whether host is a well formed name under appDomains.
 func isAppHost(host string) bool {
 	host = normalizeHost(host)
-	for _, h := range appHosts {
-		if h == host {
+	if host == "" || strings.Trim(host, "abcdefghijklmnopqrstuvwxyz0123456789-_.") != "" {
+		return false
+	}
+	for _, d := range appDomains {
+		if host == d || strings.HasSuffix(host, "."+d) {
 			return true
 		}
 	}
 	return false
 }
 
+// Earlier versions used a marked block in the hosts file instead.
 const (
 	hostsBegin = "# fragma begin (remove with: fragma apps off)"
 	hostsEnd   = "# fragma end"
 )
 
-// editHosts returns the hosts file content with fragma's block added (on) or
-// removed. Every other line is kept as it is.
-func editHosts(content string, on bool) string {
-	nl := "\n"
-	if strings.Contains(content, "\r\n") {
-		nl = "\r\n"
-	}
-	var out strings.Builder
-	var held strings.Builder // lines after a begin marker, until its end marker
+// removeBlock returns the hosts file content without that block.
+func removeBlock(content string) string {
+	var out, held strings.Builder // held: lines after a begin marker, until its end
 	inside := false
 	for _, line := range strings.SplitAfter(content, "\n") {
 		switch t := strings.TrimSpace(line); {
@@ -93,22 +78,11 @@ func editHosts(content string, on bool) string {
 		}
 	}
 	out.WriteString(held.String()) // no end marker: do not throw lines away
-	s := out.String()
-	if !on {
-		return s
-	}
-	if s != "" && !strings.HasSuffix(s, "\n") {
-		s += nl
-	}
-	s += hostsBegin + nl
-	for _, h := range appHosts {
-		s += "127.0.0.1 " + h + nl + "::1 " + h + nl
-	}
-	return s + hostsEnd + nl
+	return out.String()
 }
 
 // handleDirect serves a program that connected to us believing we are the
-// server. Only the names in appHosts are relayed.
+// server. Only names under appDomains are relayed.
 func (p *proxy) handleDirect(client net.Conn) {
 	defer client.Close()
 	br := bufio.NewReader(client)

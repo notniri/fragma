@@ -99,9 +99,9 @@ var catalog = map[string]map[string]string{
 		"dns.off":         "DNS is %s (your system DNS is used as is)",
 		"dns.untouched":   "untouched",
 		"win.appsusage":   "usage: fragma apps on | off | status",
-		"win.appsfail":    "the hosts file was not changed (was the administrator prompt declined?)",
-		"win.appson":      "apps that ignore the proxy (Discord updater): ON. fragma must be running.",
-		"win.appsoff":     "apps that ignore the proxy: OFF (hosts file has no fragma entries)",
+		"win.appsfail":    "the DNS rule was not changed (was the administrator prompt declined?)",
+		"win.appson":      "apps that ignore the proxy (Roblox): ON for Discord and Roblox domains. fragma must be running.",
+		"win.appsoff":     "apps that ignore the proxy: OFF",
 		"win.already":     "fragma is already running",
 		"win.foreign":     "another proxy or setup script is already configured in Windows; fragma will not overwrite it. Turn it off first (Settings > Network & internet > Proxy)",
 		"win.running":     "fragma is running on %s (%s). Press Ctrl+C to stop.",
@@ -126,7 +126,7 @@ var catalog = map[string]map[string]string{
   fragma stop             turn it off (restores your proxy settings)
   fragma status           is it on?
   fragma uninstall        remove it
-  fragma apps on|off      for apps that ignore the proxy, e.g. Discord (asks for admin)
+  fragma apps on|off      for apps that ignore the proxy, e.g. Roblox (asks for admin)
 
   fragma add <site>       also treat this site as blocked
   fragma list             which sites does fragma change? (all others: none)
@@ -227,9 +227,9 @@ Language: FRAGMA_LANG=tr or en (default: from your locale)
 		"dns.off":         "DNS %s (sistem DNS'in olduğu gibi kullanılıyor)",
 		"dns.untouched":   "dokunulmuyor",
 		"win.appsusage":   "kullanım: fragma apps on | off | status",
-		"win.appsfail":    "hosts dosyası değiştirilmedi (yönetici onayı reddedildi mi?)",
-		"win.appson":      "proxy kullanmayan uygulamalar (Discord güncelleyicisi): AÇIK. fragma çalışıyor olmalı.",
-		"win.appsoff":     "proxy kullanmayan uygulamalar: KAPALI (hosts dosyasında fragma kaydı yok)",
+		"win.appsfail":    "DNS kuralı değiştirilmedi (yönetici onayı reddedildi mi?)",
+		"win.appson":      "proxy kullanmayan uygulamalar (Roblox): Discord ve Roblox alan adları için AÇIK. fragma çalışıyor olmalı.",
+		"win.appsoff":     "proxy kullanmayan uygulamalar: KAPALI",
 		"win.already":     "fragma zaten çalışıyor",
 		"win.foreign":     "Windows'ta başka bir proxy veya kurulum betiği ayarlı; fragma üzerine yazmaz. Önce onu kapat (Ayarlar > Ağ ve internet > Proxy)",
 		"win.running":     "fragma %s üzerinde çalışıyor (%s). Durdurmak için Ctrl+C.",
@@ -254,7 +254,7 @@ Language: FRAGMA_LANG=tr or en (default: from your locale)
   fragma stop             kapat (proxy ayarlarını geri yükler)
   fragma status           açık mı?
   fragma uninstall        kaldır
-  fragma apps on|off      proxy kullanmayan uygulamalar için, örn. Discord (yönetici sorar)
+  fragma apps on|off      proxy kullanmayan uygulamalar için, örn. Roblox (yönetici sorar)
 
   fragma add <site>       bu siteyi de engelli say
   fragma list             fragma hangi siteleri değiştiriyor? (diğer hepsi: hiçbiri)

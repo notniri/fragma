@@ -12,24 +12,17 @@ import (
 	"time"
 )
 
-func TestEditHosts(t *testing.T) {
+func TestRemoveBlock(t *testing.T) {
 	orig := "# mine\r\n127.0.0.1 localhost\r\n"
-	on := editHosts(orig, true)
-	if !strings.HasPrefix(on, orig) || !strings.Contains(on, "127.0.0.1 updates.discord.com\r\n") || !strings.Contains(on, "::1 updates.discord.com\r\n") {
-		t.Fatalf("on = %q", on)
-	}
-	if editHosts(on, true) != on {
-		t.Fatal("turning on twice must not add a second block")
-	}
-	if got := editHosts(on, false); got != orig {
-		t.Fatalf("off = %q", got)
+	old := orig + hostsBegin + "\r\n127.0.0.1 discord.com\r\n" + hostsEnd + "\r\n"
+	if got := removeBlock(old); got != orig {
+		t.Fatalf("got %q", got)
 	}
 	broken := orig + hostsBegin + "\r\n10.0.0.1 keep.test\r\n"
-	if got := editHosts(broken, false); !strings.Contains(got, "keep.test") {
+	if got := removeBlock(broken); !strings.Contains(got, "keep.test") {
 		t.Fatal("a block without an end marker must not eat the user's lines")
 	}
 }
-
 func TestCachedResolver(t *testing.T) {
 	calls := 0
 	r := cachedResolver(func(_ context.Context, h string) []net.IP {

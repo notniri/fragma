@@ -129,16 +129,17 @@ Roblox failed directly and answered 5 of 5 requests with `--dns`. Please tell us
 | `--dns` (for `install`, `start`, `run`) | Resolve names over DNS-over-HTTPS (Cloudflare). Off by default. |
 
 **What it changes:** the current user's proxy settings (`127.0.0.1:8899`; plain HTTP is passed on unchanged; local and LAN
-addresses bypassed) while it runs, a `fragma` entry under the user's `Run` registry key after
+addresses bypassed) while it runs, a `fragma` scheduled task (at sign-in) after
 `install`, and a temporary `RunOnce` entry. Your previous proxy settings are saved first and put back
 by `stop`; after a crash by a small guard process; after a reboot or power loss at the next sign-in.
 If another proxy or setup script is already configured, fragma refuses to start.
 
-**Apps that ignore the proxy** (the Discord desktop app's updater does): run `fragma apps on` once and
-approve the administrator prompt. It adds a marked block to the Windows hosts file that points a few
-Discord names at your own machine, where fragma relays them and looks up the real address over
-DNS-over-HTTPS (Cloudflare), also without `--dns`. Those names work only while fragma runs. Remove the
-block with `fragma apps off` (`uninstall` does it too).
+**Apps that ignore the proxy** (Roblox does): run `fragma apps on` once and approve the administrator
+prompt. It adds a Windows name resolution rule (NRPT) so that `roblox.com`, `discord.com`,
+`discord.gg`, `discordapp.com`, `discordapp.net` and their subdomains are looked up at fragma's own
+DNS server on `127.0.0.1:53`, which answers with your machine. fragma relays those connections and
+finds the real address over DNS-over-HTTPS (Cloudflare), also without `--dns`. These domains work only
+while fragma runs. Remove the rule with `fragma apps off` (`uninstall` does it too).
 
 **Limits:** only programs that follow the Windows proxy settings go through fragma (browsers do;
 some apps and games do not; see `fragma apps` above for Discord). VPN and dial-up connections have their own proxy settings,

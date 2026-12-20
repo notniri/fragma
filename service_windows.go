@@ -124,23 +124,24 @@ func runDaemon(args []string) {
 	go hosts.watch(stop)
 	// DNS is left to the system unless asked for: an empty answer makes the
 	// proxy use the system resolver.
-	// App hosts are the exception: the hosts file may point them at ourselves.
+	// App domains are the exception: the system may point them at ourselves.
+	doh := cachedResolver(dohDNS)
 	resolve := func(ctx context.Context, host string) []net.IP {
 		if isAppHost(host) {
-			return dohDNS(ctx, host)
+			return doh(ctx, host)
 		}
 		return nil
 	}
 	mode := T("win.dnsoff")
 	if o.dns {
-		resolve, mode = dohDNS, T("win.dnson")
+		resolve, mode = doh, T("win.dnson")
 	}
 	p := &proxy{tlsPort: "443", cache: map[string]cached{}, resolve: resolve, hosts: hosts}
 	done := make(chan struct{})
 	go func() { p.serve(ln); close(done) }()
 
 	// the relay for programs that ignore the proxy (see `fragma apps`)
-	relay := &proxy{tlsPort: "443", resolve: cachedResolver(dohDNS), hosts: hosts}
+	relay := &proxy{tlsPort: "443", resolve: doh, hosts: hosts}
 	for _, a := range []string{"127.0.0.1:443", "[::1]:443"} {
 		rl, err := net.Listen("tcp", a)
 		if err != nil {
@@ -149,6 +150,13 @@ func runDaemon(args []string) {
 		}
 		defer rl.Close()
 		go relay.serveDirect(rl)
+	}
+
+	if dc, err := net.ListenPacket("udp", "127.0.0.1:53"); err != nil {
+		fmt.Fprintln(os.Stderr, "app DNS:", err)
+	} else {
+		defer dc.Close()
+		go serveAppDNS(dc)
 	}
 
 	sig := make(chan os.Signal, 1)
@@ -343,8 +351,7 @@ func runInstall(args []string) {
 		}
 	}
 	stepOK(T("step.installed"), dst)
-	auto := `"` + dst + `" start ` + strings.Join(o.args(), " ")
-	if err := regSet(runKey, "fragma", auto); err != nil {
+	if err := enableAutostart(dst, o); err != nil {
 		fail(err.Error())
 	}
 	stepOK(T("step.service"), T("win.autostart"))
@@ -356,7 +363,7 @@ func runInstall(args []string) {
 
 func runUninstall([]string) {
 	stopBackground()
-	reg("delete", runKey, "/v", "fragma", "/f") // fails if absent
+	disableAutostart()
 	if appsEnabled() {
 		runApps([]string{"off"}) // the entries are useless without fragma
 	}
