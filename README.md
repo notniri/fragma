@@ -263,9 +263,18 @@ next to it as `fragma.exe.old`.
 approve the administrator prompt. It adds a marked block to the Windows hosts file that points
 Discord and Roblox names at your own machine, where fragma relays them and looks up the real address
 over DNS-over-HTTPS (Cloudflare), also without `--dns`. **Those names work only while fragma runs**;
-`stop` and `status` remind you. Remove the block with `fragma apps off` (`uninstall` does it too).
+`stop` and `status` remind you. Remove the entries with `fragma apps off` (`uninstall` does it too).
 Before each change the file is copied to `hosts.fragma-backup` next to it; the new file replaces it
 in one step and keeps its owner and permissions.
+
+The hosts file has no wildcards, and Roblox talks to dozens of region hosts (`sin4-...roblox.com`) that
+no list can spell out. So `apps on` also adds one Windows name resolution rule (NRPT, marked with the
+comment `fragma`) that sends `discord.com`, `discord.gg`, `discordapp.com`, `discordapp.net`,
+`roblox.com` and all their subdomains to a small DNS server fragma runs on `127.0.0.1:53` while apps
+are on. `apps off` removes it.
+
+**Starting at sign-in:** `install` sets a "Run" entry and also a scheduled task named `fragma`, because
+some PCs skipped the "Run" entry after a reboot. If both start fragma, the second one ends at once.
 
 **Limits:** only programs that follow the Windows proxy settings go through fragma (browsers do;
 some apps and games do not; see `fragma apps` above for Discord). VPN and dial-up connections have their own proxy settings,
