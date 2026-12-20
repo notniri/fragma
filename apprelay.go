@@ -108,13 +108,21 @@ func (r *appRelay) update(on bool) {
 
 func isAppHost(host string) bool {
 	host = normalizeHost(host)
-	for _, h := range appHosts {
-		if h == host {
+	if host == "" || strings.Trim(host, "abcdefghijklmnopqrstuvwxyz0123456789-_.") != "" {
+		return false
+	}
+	for _, d := range appDomains {
+		if host == d || strings.HasSuffix(host, "."+d) {
 			return true
 		}
 	}
 	return false
 }
+
+// appDomains are handled together with all their subdomains: Roblox alone
+// talks to dozens of region hosts that no list could spell out. The Windows
+// name resolution rule (see `fragma apps`) covers them with a wildcard.
+var appDomains = []string{"discord.com", "discord.gg", "discordapp.com", "discordapp.net", "roblox.com"}
 
 const (
 	hostsBegin = "# fragma begin (remove with: fragma apps off)"
@@ -208,7 +216,7 @@ func updateHosts(path string, on bool) (changed bool, err error) {
 }
 
 // handleDirect serves a program that connected to us believing we are the
-// server. Only the names in appHosts are relayed.
+// server. Only names under appDomains are relayed.
 func (p *proxy) handleDirect(client net.Conn) {
 	defer client.Close()
 	br := bufio.NewReader(client)

@@ -136,22 +136,28 @@ func runDaemon(args []string) {
 		serve:  relay.serveDirect,
 		report: func(err error) { fmt.Fprintln(os.Stderr, "app relay:", err) },
 	}
-	apps.update(appsEnabled())
-	defer apps.update(false)
+	appNames := &appDNS{
+		listen: net.ListenPacket,
+		report: func(err error) { fmt.Fprintln(os.Stderr, "app DNS:", err) },
+	}
+	setApps := func(on bool) { apps.update(on); appNames.update(on) }
+	setApps(appsEnabled())
+	defer setApps(false)
 
 	// DNS is left to the system unless asked for: an empty answer makes the
 	// proxy use the system resolver.
-	// App hosts are the exception while apps are on: the hosts file points them
-	// at ourselves.
+	// App names are the exception while apps are on: the system points them at
+	// ourselves.
+	doh := cachedResolver(dohDNS)
 	resolve := func(ctx context.Context, host string) []net.IP {
 		if apps.active() && isAppHost(host) {
-			return dohDNS(ctx, host)
+			return doh(ctx, host)
 		}
 		return nil
 	}
 	mode := T("win.dnsoff")
 	if o.dns {
-		resolve, mode = dohDNS, T("win.dnson")
+		resolve, mode = doh, T("win.dnson")
 	}
 	p := &proxy{tlsPort: "443", cache: map[string]cached{}, resolve: resolve, hosts: hosts}
 	done := make(chan struct{})
@@ -191,7 +197,7 @@ wait:
 				break wait
 			}
 			if ticks%10 == 0 { // `fragma apps on` or `off` while we run
-				apps.update(appsEnabled())
+				setApps(appsEnabled())
 			}
 		}
 	}
@@ -426,6 +432,7 @@ func runInstall(args []string) {
 	auto := `"` + dst + `" start ` + strings.Join(o.args(), " ")
 	err = regSet(runKey, "fragma", auto)
 	if err == nil {
+		addSignInTask(dst, o)
 		stepOK(T("step.service"), T("win.autostart"))
 		err = tryStart(dst, o)
 	}
@@ -484,6 +491,7 @@ func putBack(swap *programSwap, dst string, oldAuto regValue, wasRunning bool) s
 		}
 	} else {
 		reg("delete", runKey, "/v", "fragma", "/f") // fails if absent
+		removeSignInTask()
 	}
 	// how the earlier version was started is known from its sign-in entry only
 	_, rest, installed := strings.Cut(oldAuto.Value, `" start`)
@@ -513,7 +521,8 @@ func putBack(swap *programSwap, dst string, oldAuto regValue, wasRunning bool) s
 func runUninstall([]string) {
 	stopBackground()
 	reg("delete", runKey, "/v", "fragma", "/f") // fails if absent
-	if appsEnabled() {
+	removeSignInTask()
+	if appsEnabled() || rulesEnabled() {
 		runApps([]string{"off"}) // the entries are useless without fragma
 	}
 	dst := installPath()
